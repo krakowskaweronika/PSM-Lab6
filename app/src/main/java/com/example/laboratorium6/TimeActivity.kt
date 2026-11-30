@@ -7,23 +7,31 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.laboratorium6.ui.theme.Laboratorium6Theme
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
 class TimeActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ZONES = "com.example.laboratorium6"
@@ -69,18 +77,38 @@ class TimeActivity : ComponentActivity() {
 
 @Composable
 fun SelectedZonesScreen(zones: List<String>, modifier: Modifier = Modifier) {
+    val now = remember { Instant.now() }
+    val localZone = remember { ZoneId.systemDefault() }
+    val localDateTime = remember(now, localZone) { ZonedDateTime.ofInstant(now, localZone) }
+
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm:ss") }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(20.dp)
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Wybrane strefy",
-            style = MaterialTheme.typography.headlineSmall,
+            text = "czas lokalny",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+        )
+        Text(
+            text = localDateTime.format(timeFormatter),
+            style = MaterialTheme.typography.displayMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 16.dp)
+            modifier = Modifier.padding(vertical = 4.dp)
         )
+        Text(
+            text = localDateTime.format(dateFormatter),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+        )
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 20.dp))
 
         if (zones.isEmpty()) {
             Text(
@@ -89,20 +117,68 @@ fun SelectedZonesScreen(zones: List<String>, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 items(zones) { zoneId ->
+                    val targetZone = ZoneId.of(zoneId)
+                    val targetDateTime = ZonedDateTime.ofInstant(now, targetZone)
+                    val cityName = zoneId.substringAfter("/").replace("_", " ")
+
+                    val diffSeconds = targetDateTime.offset.totalSeconds - localDateTime.offset.totalSeconds
+                    val diffHours = diffSeconds / 3600
+                    val diffMinutes = (abs(diffSeconds) % 3600) / 60
+
+                    val diffText = when {
+                        diffSeconds == 0 -> "ten sam czas"
+                        diffMinutes == 0 -> if (diffHours > 0) "+$diffHours h" else "$diffHours h"
+                        else -> {
+                            val sign = if (diffSeconds > 0) "+" else "-"
+                            "$sign${abs(diffHours)} h $diffMinutes min"
+                        }
+                    }
+
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = zoneId,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(16.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = cityName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = zoneId,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f)
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = targetDateTime.format(timeFormatter),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = diffText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 }
             }
