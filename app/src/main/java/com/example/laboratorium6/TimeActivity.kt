@@ -32,6 +32,14 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 class TimeActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ZONES = "com.example.laboratorium6"
@@ -77,9 +85,21 @@ class TimeActivity : ComponentActivity() {
 
 @Composable
 fun SelectedZonesScreen(zones: List<String>, modifier: Modifier = Modifier) {
-    val now = remember { Instant.now() }
+    var now by remember { mutableStateOf(Instant.now()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = Instant.now()
+                val millisToNextSecond = 1000L - (Instant.now().toEpochMilli() % 1000L)
+                delay(millisToNextSecond)
+            }
+        }
+    }
+
     val localZone = remember { ZoneId.systemDefault() }
-    val localDateTime = remember(now, localZone) { ZonedDateTime.ofInstant(now, localZone) }
+    val localDateTime = ZonedDateTime.ofInstant(now, localZone)
 
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm:ss") }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()) }
